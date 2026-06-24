@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Royal Flush — Multiplayer Poker</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Crimson+Pro:wght@400;600&display=swap');
+*{margin:0;padding:0;box-sizing:border-box;}
+:root{--gold:#c9a84c;--g2:#e8c96b;--panel:#0f260f;--bg:#081408;--tx:#ead9c0;--mu:#7a9880;--red:#bf3a2e;}
+body{background:var(--bg);font-family:'Crimson Pro',Georgia,serif;color:var(--tx);min-height:100vh;}
+#root{max-width:880px;margin:0 auto;padding:14px 12px 30px;}
+.logo{font-family:'Playfair Display',serif;font-size:1.55rem;font-weight:900;background:linear-gradient(135deg,#b8932a,var(--g2),#b8932a);-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-align:center;}
+.sub{font-size:.7rem;color:var(--mu);letter-spacing:2px;text-transform:uppercase;text-align:center;margin-bottom:18px;}
+.box{background:var(--panel);border:1px solid #253525;border-radius:14px;padding:20px;max-width:400px;margin:0 auto;}
+.field{margin-bottom:11px;}
+.field label{display:block;font-size:.68rem;color:var(--mu);text-transform:uppercase;letter-spacing:1.5px;margin-bottom:4px;}
+.field input,.field textarea{width:100%;background:rgba(0,0,0,.5);border:1px solid #253525;color:var(--tx);padding:10px;border-radius:7px;font-family:inherit;font-size:.95rem;}
+.field textarea{resize:vertical;min-height:100px;}
+.field input:focus,.field textarea:focus{outline:none;border-color:var(--gold);}
+.btn{padding:10px 18px;border-radius:8px;border:none;font-family:'Playfair Display',serif;font-size:.88rem;cursor:pointer;font-weight:700;letter-spacing:.4px;transition:transform .1s;}
+.btn:active{transform:scale(.96);}
+.btn:disabled{opacity:.35;cursor:not-allowed;}
+.btn.full{width:100%;margin-top:6px;}
+.btn.gold{background:linear-gradient(135deg,var(--gold),var(--g2));color:#1a0a00;}
+.btn.blue{background:linear-gradient(135deg,#0055dd,#0040aa);color:#fff;}
+.btn.green{background:linear-gradient(135deg,#1a8a28,#0f6e1f);color:#fff;}
+.btn.red2{background:linear-gradient(135deg,#9a2a2a,#6e1212);color:#fff;}
+.btn.grey{background:rgba(255,255,255,.07);border:1px solid #253525;color:var(--tx);}
+.btn.sm{padding:6px 12px;font-size:.76rem;}
+.tabs{display:flex;gap:6px;margin-bottom:14px;}
+.tab{flex:1;text-align:center;padding:8px;border-radius:7px;cursor:pointer;background:rgba(255,255,255,.04);border:1px solid #253525;font-size:.85rem;}
+.tab.on{background:rgba(201,168,76,.15);border-color:var(--gold);color:var(--g2);}
+.topbar{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid #1c3c1c;border-radius:10px;padding:9px 14px;margin-bottom:10px;flex-wrap:wrap;gap:8px;}
+.codepill{font-family:'Playfair Display',serif;color:var(--gold);font-size:1.1rem;letter-spacing:3px;}
+.topbtns{display:flex;gap:6px;flex-wrap:wrap;}
+.felt{background:radial-gradient(ellipse at center,#1f6832 40%,#0c3016 100%);border-radius:32px;border:6px solid #7a5918;box-shadow:0 0 50px rgba(0,0,0,.8),inset 0 0 40px rgba(0,0,0,.4);padding:18px;margin-bottom:10px;}
+.potrow{text-align:center;margin-bottom:10px;}
+.potlbl{font-size:.65rem;color:var(--mu);letter-spacing:3px;margin-right:8px;}
+.potval{font-family:'Playfair Display',serif;font-size:1.4rem;color:var(--gold);}
+.comm{display:flex;justify-content:center;gap:7px;margin-bottom:14px;min-height:60px;align-items:center;}
+.card{width:42px;height:60px;border-radius:6px;background:#f7f0e6;border:1px solid #ddd;display:flex;flex-direction:column;justify-content:space-between;padding:3px;box-shadow:2px 3px 8px rgba(0,0,0,.5);flex-shrink:0;}
+.card.red .cv,.card.red .cs{color:var(--red);}
+.cv{font-family:'Playfair Display',serif;font-weight:700;font-size:.78rem;line-height:1;color:#1a1a1a;}
+.cs{font-size:.76rem;text-align:right;line-height:1;color:#1a1a1a;}
+.card.empty{background:rgba(255,255,255,.04);border:2px dashed rgba(255,255,255,.13);}
+.card.back{background:linear-gradient(145deg,#1b3d70,#0d2448);border-color:#2a5080;}
+.card.back-inner{width:100%;height:100%;border-radius:3px;border:1.5px solid rgba(255,255,255,.15);background:repeating-linear-gradient(45deg,rgba(255,255,255,.04) 0,rgba(255,255,255,.04) 2px,transparent 2px,transparent 8px);}
+.seats{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;}
+.seat{background:rgba(0,0,0,.3);border:1px solid #2a4a2a;border-radius:10px;padding:9px;position:relative;}
+.seat.me{border-color:var(--gold);background:rgba(201,168,76,.07);}
+.seat.turn{border-color:#5fd35f;box-shadow:0 0 14px rgba(80,255,80,.35);}
+.seat.folded{opacity:.4;}
+.sname{font-size:.8rem;font-weight:600;display:flex;justify-content:space-between;align-items:center;}
+.dbadge{font-size:.6rem;background:var(--gold);color:#1a0a00;border-radius:50%;width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;margin-left:4px;}
+.schips{font-family:'Playfair Display',serif;color:var(--gold);font-size:.9rem;margin-top:3px;}
+.sbet{font-size:.68rem;color:var(--g2);margin-top:2px;}
+.scards{display:flex;gap:4px;margin-top:6px;}
+.tag{font-size:.6rem;color:#ff9090;text-transform:uppercase;letter-spacing:1px;}
+.msgbar{background:rgba(0,0,0,.35);border:1px solid #1c3c1c;border-radius:8px;padding:10px 14px;text-align:center;font-size:.88rem;min-height:22px;margin-bottom:10px;}
+.actions{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;align-items:center;margin-bottom:10px;}
+.ri{width:90px;background:rgba(0,0,0,.5);border:1px solid var(--gold);color:var(--g2);padding:8px 5px;border-radius:6px;text-align:center;font-family:inherit;font-size:.9rem;}
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;z-index:100;backdrop-filter:blur(5px);padding:14px;}
+.mbox{background:var(--panel);border:1px solid #2a4a2a;border-radius:15px;padding:20px;width:380px;max-width:100%;max-height:88vh;overflow-y:auto;}
+.mtitle{font-family:'Playfair Display',serif;font-size:1.1rem;color:var(--gold);margin-bottom:12px;}
+.reqrow{background:rgba(0,0,0,.28);border:1px solid #253525;border-radius:8px;padding:9px;margin-bottom:8px;}
+.reqtop{display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:3px;}
+.reqmeta{font-size:.7rem;color:var(--mu);margin-bottom:5px;word-break:break-all;}
+.reqbtns{display:flex;gap:6px;}
+.note{font-size:.75rem;color:var(--mu);line-height:1.5;margin-top:8px;}
+.note a{color:#5599ff;}
+.gcnum{color:#5599ff;font-weight:600;}
+.adjrow{display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.28);border-radius:7px;padding:7px 9px;margin-bottom:5px;font-size:.82rem;}
+.adjrow input{width:60px;background:rgba(0,0,0,.4);border:1px solid #253525;color:var(--tx);padding:5px;border-radius:5px;text-align:center;}
+hr{border:none;border-top:1px solid #253525;margin:14px 0;}
+.sbtn{background:none;border:1px solid #253525;color:var(--mu);padding:3px 8px;border-radius:5px;font-size:.7rem;cursor:pointer;}
+.loading{text-align:center;padding:40px 0;color:var(--mu);}
+.spin{display:inline-block;animation:sp 1s linear infinite;font-size:1.4rem;}
+@keyframes sp{to{transform:rotate(360deg)}}
+.setup-steps{padding-left:20px;font-size:.82rem;color:var(--tx);line-height:2;margin:10px 0;}
+.warn{background:rgba(180,100,0,.15);border:1px solid #6a4000;border-radius:8px;padding:9px 12px;font-size:.8rem;color:#e8c96b;margin-bottom:10px;}
+</style>
+</head>
+<body>
+<div id="root"><div class="loading"><div class="spin">&#9824;</div><p style="margin-top:12px">Loading...</p></div></div>
+<script>
+'use strict';
+
+/* ========== GLOBAL STATE (var so onclick handlers can reach them) ========== */
+var db = null, auth = null;
+var uid = null;          // set after Firebase anon auth
+var myName = '';
+var myGcash = '';
+var tableCode = null;
+var isHost = false;
+var tableData = null;
+var loginMode = 'create';
+var raiseAmt = 100;
+
+/* ========== UTILS ========== */
+var peso = function(n){ return '\u20b1' + Number(n||0).toLocaleString(); };
+var SB = 25, BB = 50;
+function root(){ return document.getElementById('root'); }
+
+/* ========== FIREBASE CONFIG ========== */
+function loadCfg(){
+  try{ var c=localStorage.getItem('rf_cfg'); return c?JSON.parse(c):null; }catch(e){ return null; }
+}
+function saveCfg(cfg){ try{ localStorage.setItem('rf_cfg',JSON.stringify(cfg)); }catch(e){} }
+function resetCfg(){ localStorage.removeItem('rf_cfg'); }
+
+function tryInit(cfg){
+  // If Firebase SDK hasn't loaded yet, wait up to 5 seconds
+  var attempts = 0;
+  function attempt(){
+    if(typeof firebase === 'undefined'){
+      attempts++;
+      if(attempts > 10){
+        document.getElementById('root').innerHTML =
+          '<div class="loading"><div class="spin">&#9824;</div>' +
+          '<p style="margin-top:12px;color:#ff9090">Firebase SDK failed to load.<br>Make sure you have internet and reload the page.</p>' +
+          '<button class="btn gold" style="margin-top:16px" onclick="location.reload()">Reload</button></div>';
+        return;
+      }
+      setTimeout(attempt, 500);
+      return;
+    }
+    try{
+      if(!firebase.apps.length) firebase.initializeApp(cfg);
+      db = firebase.database();
+      auth = firebase.auth();
+      saveCfg(cfg);
+      startAuth();
+    } catch(e){
+      showError('Firebase init failed: ' + e.message);
+      renderConfig();
+    }
+  }
+  attempt();
+}
+
+function showError(msg){
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#9a2a2a;color:#fff;padding:10px 16px;border-radius:8px;z-index:999;font-size:.85rem;max-width:90vw';
+  d.textContent=msg;
+  document.body.appendChild(d);
+  setTimeout(function(){ d.remove(); },5000);
+}
+
+/* ========== AUTH ========== */
+function startAuth(){
+  root().innerHTML='<div class="loading"><div class="spin">&#9824;</div><p style="margin-top:12px">Connecting...</p></div>';
+
+  auth.onAuthStateChanged(function(u){
+    if(!u) return;
+    uid = u.uid;
+    // Restore previous session
+    db.ref('meta/'+uid).once('value').then(function(snap){
+      var m = snap.val();
+      if(m && m.code){
+        db.ref('tables/'+m.code).once('value').then(function(ts){
+          var td = ts.val();
+          if(td && td.players && td.players[uid]){
+            tableCode = m.code;
+            myName = m.name || '';
+            isHost = (td.hostUid === uid);
+            watchTable();
+          } else {
+            db.ref('meta/'+uid).remove();
+            renderLogin();
+          }
+        });
+      } else {
+        renderLogin();
+      }
+    });
+  });
+
+  auth.signInAnonymously().catch(function(e){
+    resetCfg();
+    showError('Sign-in failed. Check Anonymous Auth is enabled in Firebase Console. Error: ' + e.message);
+    renderConfig();
+  });
+}
+
+/* ========== SCREENS: CONFIG + LOGIN ========== */
+function renderConfig(){
+  root().innerHTML =
+    '<div class="logo">&#9824; Royal Flush</div>' +
+    '<div class="sub">Multiplayer Texas Hold\'em</div>' +
+    '<div class="box">' +
+      '<div class="mtitle">Firebase Setup</div>' +
+      '<div class="warn">One-time setup. Free Firebase project required.</div>' +
+      '<ol class="setup-steps">' +
+        '<li>Go to <a href="https://console.firebase.google.com" target="_blank">console.firebase.google.com</a></li>' +
+        '<li>Create a project &rarr; Build &rarr; <b>Realtime Database</b> &rarr; Create (test mode)</li>' +
+        '<li>Build &rarr; Authentication &rarr; Sign-in method &rarr; Enable <b>Anonymous</b></li>' +
+        '<li>Project Settings &rarr; Your Apps &rarr; Web app &rarr; Copy config</li>' +
+        '<li>Paste the config JSON below and hit Connect</li>' +
+      '</ol>' +
+      '<div class="field"><label>Firebase Config JSON</label>' +
+        '<textarea id="cfgInput" placeholder=\'{"apiKey":"...","authDomain":"...","databaseURL":"https://...","projectId":"...","storageBucket":"...","messagingSenderId":"...","appId":"..."}\'></textarea>' +
+      '</div>' +
+      '<button class="btn gold full" onclick="submitConfig()">Connect &amp; Start</button>' +
+      '<div class="note" style="margin-top:10px">Config is saved in this browser only. Never shared with any server other than Firebase.</div>' +
+    '</div>';
+}
+
+function submitConfig(){
+  var raw = document.getElementById('cfgInput').value.trim();
+  // strip code fences if pasted from Firebase docs
+  raw = raw.replace(/```[a-z]*/gi,'').replace(/```/g,'').trim();
+  // handle "const firebaseConfig = {...}" format
+  var m = raw.match(/\{[\s\S]+\}/);
+  if(!m){ showError('Paste the full JSON config object { ... }'); return; }
+  try{
+    // convert JS-style keys to JSON
+    var jsonStr = m[0].replace(/(\w+)\s*:/g,'"$1":').replace(/'/g,'"');
+    var cfg = JSON.parse(jsonStr);
+    if(!cfg.apiKey || !cfg.databaseURL){ showError('Config missing apiKey or databaseURL'); return; }
+    tryInit(cfg);
+  } catch(e){
+    showError('Could not parse config: ' + e.message);
+  }
+}
+
+function renderLogin(){
+  root().innerHTML =
+    '<div class="logo">&#9824; Royal Flush</div>' +
+    '<div class="sub">Multiplayer Texas Hold\'em &middot; Philippines</div>' +
+    '<div class="box">' +
+      '<div class="tabs">' +
+        '<div class="tab ' + (loginMode==='create'?'on':'') + '" onclick="setLoginMode(\'create\')">Create Table</div>' +
+        '<div class="tab ' + (loginMode==='join'?'on':'') + '" onclick="setLoginMode(\'join\')">Join Table</div>' +
+      '</div>' +
+      '<div class="field"><label>Your Name</label><input id="inName" value="' + myName + '" placeholder="e.g. Rey"></div>' +
+      '<div class="field"><label>Your GCash Number</label><input id="inGcash" value="' + myGcash + '" placeholder="09XXXXXXXXX"></div>' +
+      (loginMode==='join' ? '<div class="field"><label>Table Code</label><input id="inCode" placeholder="e.g. AB12" style="text-transform:uppercase;letter-spacing:3px"></div>' : '') +
+      '<button class="btn gold full" ' + (uid?'':'disabled title="Connecting..."') + ' onclick="submitLogin()">' +
+        (uid ? (loginMode==='create'?'Create Table':'Join Table') : 'Connecting...') +
+      '</button>' +
+      (loginMode==='create' ? '<div class="note">As host you receive GCash from players, then approve their cash-in requests inside the Admin panel.</div>' : '<div class="note">Ask the host for the 4-letter table code.</div>') +
+      '<button class="btn grey full sm" style="margin-top:14px" onclick="resetCfg();location.reload()">&#8592; Change Firebase Config</button>' +
+    '</div>';
+}
+
+function setLoginMode(m){ loginMode=m; renderLogin(); }
+
+function submitLogin(){
+  if(!uid){ showError('Still connecting to Firebase, please wait a moment.'); return; }
+  var name = document.getElementById('inName').value.trim();
+  var gcash = document.getElementById('inGcash').value.trim();
+  if(!name){ showError('Enter your name'); return; }
+  myName = name; myGcash = gcash;
+  if(loginMode==='create'){
+    createTable();
+  } else {
+    var code = (document.getElementById('inCode')||{}).value || '';
+    code = code.trim().toUpperCase();
+    if(!code){ showError('Enter the table code'); return; }
+    joinTable(code);
+  }
+}
+
+/* ========== TABLE CRUD ========== */
+function genCode(){ return Math.random().toString(36).slice(2,6).toUpperCase(); }
+function mkPlayer(name,seat,gcash){
+  return {name:name,seat:seat,chips:0,folded:false,allIn:false,streetContrib:0,totalContrib:0,gcash:gcash||'',cards:null};
+}
+
+function createTable(){
+  tableCode = genCode();
+  isHost = true;
+  db.ref('tables/'+tableCode).set({
+    hostUid:uid, hostGcash:myGcash||'', status:'lobby',
+    created:firebase.database.ServerValue.TIMESTAMP,
+    players:{ [uid]: mkPlayer(myName,0,myGcash) }
+  }).then(function(){
+    db.ref('meta/'+uid).set({code:tableCode, name:myName});
+    watchTable();
+  }).catch(function(e){ showError('Create table failed: '+e.message); });
+}
+
+function joinTable(code){
+  db.ref('tables/'+code).once('value').then(function(snap){
+    if(!snap.exists()){ showError('No table found with code '+code); return; }
+    var td = snap.val();
+    var players = td.players||{};
+    var seats = Object.values(players).map(function(p){ return p.seat; });
+    var seat=0; while(seats.indexOf(seat)>=0 && seat<8) seat++;
+    if(seat>=8){ showError('Table is full (max 8 players)'); return; }
+    tableCode = code;
+    isHost = (td.hostUid===uid);
+    db.ref('tables/'+code+'/players/'+uid).set(mkPlayer(myName,seat,myGcash)).then(function(){
+      db.ref('meta/'+uid).set({code:code, name:myName});
+      watchTable();
+    }).catch(function(e){ showError('Join failed: '+e.message); });
+  }).catch(function(e){ showError('Could not reach table: '+e.message); });
+}
+
+function watchTable(){
+  db.ref('tables/'+tableCode).on('value', function(snap){
+    if(!snap.exists()){ showError('Table was closed.'); tableCode=null; tableData=null; renderLogin(); return; }
+    tableData = snap.val();
+    tableData.players = tableData.players||{};
+    tableData.requests = tableData.requests||{};
+    isHost = (tableData.hostUid===uid);
+    render();
+  });
+}
+
+function leaveTable(){
+  if(tableData && tableData.game && tableData.game.turnSeat!=null){
+    showError('Cannot leave mid-hand. Fold first or wait for the hand to end.'); return;
+  }
+  db.ref('tables/'+tableCode).off();
+  db.ref('tables/'+tableCode+'/players/'+uid).remove();
+  db.ref('meta/'+uid).remove();
+  tableCode=null; tableData=null; isHost=false;
+  renderLogin();
+}
+
+/* ========== CARD ENGINE ========== */
+var SUITS=['&#9824;','&#9829;','&#9830;','&#9827;'];
+/* Using actual unicode chars for game logic */
+var GSUITS=['♠','♥','♦','♣'], GVALS=['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
+var NV={'2':2,'3':3,'4':4,'5':5,'6':6,'7':7,'8':8,'9':9,'10':10,'J':11,'Q':12,'K':13,'A':14};
+
+function isRedCard(c){ return c.s==='♥'||c.s==='♦'; }
+function freshDeck(){
+  var d=[];
+  GSUITS.forEach(function(s){ GVALS.forEach(function(v){ d.push({s:s,v:v}); }); });
+  for(var i=d.length-1;i>0;i--){ var j=0|(Math.random()*(i+1)); var t=d[i]; d[i]=d[j]; d[j]=t; }
+  return d;
+}
+function combos5(a){
+  var o=[],n=a.length;
+  for(var i=0;i<n-4;i++) for(var j=i+1;j<n-3;j++) for(var k=j+1;k<n-2;k++) for(var l=k+1;l<n-1;l++) for(var m=l+1;m<n;m++)
+    o.push([a[i],a[j],a[k],a[l],a[m]]);
+  return o;
+}
+function scoreHand(cs){
+  var ns=cs.map(function(c){ return NV[c.v]; }).sort(function(a,b){ return b-a; });
+  var flush=new Set(cs.map(function(c){ return c.s; })).size===1;
+  var u=[...new Set(ns)].sort(function(a,b){ return b-a; });
+  var straight=u.length>=5&&(function(){
+    for(var i=0;i<=u.length-5;i++) if(u[i]-u[i+4]===4) return true;
+    if(u[0]===14&&u[1]===5&&u[2]===4&&u[3]===3&&u[4]===2) return true;
+    return false;
+  })();
+  var cnt={}; ns.forEach(function(n){ cnt[n]=(cnt[n]||0)+1; });
+  var g=Object.values(cnt).sort(function(a,b){ return b-a; });
+  var tie=ns.reduce(function(acc,v,i){ return acc+v*Math.pow(15,4-i); },0);
+  if(flush&&straight) return {r:9,name:'Straight Flush',tie:tie};
+  if(g[0]===4) return {r:8,name:'Four of a Kind',tie:tie};
+  if(g[0]===3&&g[1]===2) return {r:7,name:'Full House',tie:tie};
+  if(flush) return {r:6,name:'Flush',tie:tie};
+  if(straight) return {r:5,name:'Straight',tie:tie};
+  if(g[0]===3) return {r:4,name:'Three of a Kind',tie:tie};
+  if(g[0]===2&&g[1]===2) return {r:3,name:'Two Pair',tie:tie};
+  if(g[0]===2) return {r:2,name:'One Pair',tie:tie};
+  return {r:1,name:'High Card',tie:tie};
+}
+function bestHand(hole,comm){
+  var all=(hole||[]).concat(comm||[]);
+  if(all.length<5) return {r:0,name:'',tie:0};
+  return combos5(all).map(scoreHand).reduce(function(b,s){
+    return !b||s.r>b.r||(s.r===b.r&&s.tie>b.tie)?s:b;
+  },null)||{r:0,name:'',tie:0};
+}
+function activeRoster(){
+  return Object.entries(tableData.players).map(function(e){ return Object.assign({uid:e[0]},e[1]); })
+    .sort(function(a,b){ return a.seat-b.seat; });
+}
+function nextSeat(fromSeat, roster){
+  var seats=roster.map(function(p){ return p.seat; }).sort(function(a,b){ return a-b; });
+  if(!seats.length) return null;
+  var cur=seats.indexOf(fromSeat);
+  for(var i=1;i<=seats.length;i++){
+    var s=seats[(cur<0?0:cur+i)%seats.length];
+    var p=roster.find(function(x){ return x.seat===s; });
+    if(p&&!p.folded&&!p.allIn) return s;
+  }
+  return null;
+}
+function streetLabel(s){ return ['Pre-flop','Flop','Turn','River','Showdown'][s]||''; }
+
+/* ========== GAME LOGIC ========== */
+function startHand(){
+  if(!isHost) return;
+  var roster=activeRoster();
+  var active=roster.filter(function(p){ return p.chips>0; });
+  if(active.length<2){ showError('Need at least 2 players with chips.'); return; }
+  var prevDealer=tableData.game?tableData.game.dealerSeat:null;
+  var startIdx=0;
+  if(prevDealer!=null){
+    var idx=active.findIndex(function(p){ return p.seat===prevDealer; });
+    startIdx=idx>=0?(idx+1)%active.length:0;
+  }
+  var order=active.slice(startIdx).concat(active.slice(0,startIdx));
+  var deck=freshDeck();
+  var upd={};
+  roster.forEach(function(p){
+    upd['players/'+p.uid+'/cards']=null;
+    upd['players/'+p.uid+'/folded']=false;
+    upd['players/'+p.uid+'/allIn']=false;
+    upd['players/'+p.uid+'/streetContrib']=0;
+    upd['players/'+p.uid+'/totalContrib']=0;
+  });
+  order.forEach(function(p){ upd['players/'+p.uid+'/cards']=[deck.shift(),deck.shift()]; });
+
+  var dealer=order[0];
+  var sbP=order.length===2?order[0]:order[1];
+  var bbP=order.length===2?order[1]:order[2];
+  var sbA=Math.min(SB,sbP.chips), bbA=Math.min(BB,bbP.chips);
+  upd['players/'+sbP.uid+'/chips']=sbP.chips-sbA;
+  upd['players/'+sbP.uid+'/streetContrib']=sbA;
+  upd['players/'+sbP.uid+'/totalContrib']=sbA;
+  if(sbP.chips-sbA===0) upd['players/'+sbP.uid+'/allIn']=true;
+  upd['players/'+bbP.uid+'/chips']=bbP.chips-bbA;
+  upd['players/'+bbP.uid+'/streetContrib']=bbA;
+  upd['players/'+bbP.uid+'/totalContrib']=bbA;
+  if(bbP.chips-bbA===0) upd['players/'+bbP.uid+'/allIn']=true;
+
+  var firstIdx=order.length===2?0:Math.min(3,order.length-1);
+  var firstActor=order[firstIdx];
+  var canAct=order.filter(function(p){ return !(upd['players/'+p.uid+'/allIn']); });
+
+  upd['game']={
+    deck:deck, community:[], street:0,
+    dealerSeat:dealer.seat, turnSeat:canAct.length?firstActor.seat:null,
+    currentBet:bbA,
+    pendingSeats:canAct.map(function(p){ return p.seat; }),
+    log:['New hand dealt. Dealer: '+dealer.name+'. Blinds '+peso(SB)+'/'+peso(BB)+'.']
+  };
+  db.ref('tables/'+tableCode).update(upd);
+}
+
+function getChipVal(p, upd){
+  return upd['players/'+p.uid+'/chips']!==undefined ? upd['players/'+p.uid+'/chips'] : p.chips;
+}
+function getTotalContrib(p, upd){
+  return upd['players/'+p.uid+'/totalContrib']!==undefined ? upd['players/'+p.uid+'/totalContrib'] : p.totalContrib;
+}
+function isFolded(p, upd){
+  return upd['players/'+p.uid+'/folded']!==undefined ? upd['players/'+p.uid+'/folded'] : p.folded;
+}
+function isAllIn(p, upd){
+  return upd['players/'+p.uid+'/allIn']!==undefined ? upd['players/'+p.uid+'/allIn'] : p.allIn;
+}
+
+function playerAction(type, amount){
+  var g=tableData.game, me=tableData.players[uid];
+  if(!g||g.turnSeat!==me.seat) return;
+  var roster=activeRoster();
+  var upd={};
+  var pending=new Set(g.pendingSeats||[]);
+  pending.delete(me.seat);
+
+  if(type==='fold'){
+    upd['players/'+uid+'/folded']=true;
+  } else if(type==='check'){
+    // nothing
+  } else if(type==='call'){
+    var toCall=Math.min((g.currentBet||0)-me.streetContrib, me.chips);
+    upd['players/'+uid+'/chips']=me.chips-toCall;
+    upd['players/'+uid+'/streetContrib']=me.streetContrib+toCall;
+    upd['players/'+uid+'/totalContrib']=me.totalContrib+toCall;
+    if(me.chips-toCall===0) upd['players/'+uid+'/allIn']=true;
+  } else if(type==='raise'){
+    var need=Math.max(0,(g.currentBet||0)-me.streetContrib);
+    var pay=Math.min(need+amount, me.chips);
+    upd['players/'+uid+'/chips']=me.chips-pay;
+    upd['players/'+uid+'/streetContrib']=me.streetContrib+pay;
+    upd['players/'+uid+'/totalContrib']=me.totalContrib+pay;
+    if(me.chips-pay===0) upd['players/'+uid+'/allIn']=true;
+    var newBet=me.streetContrib+pay;
+    upd['game/currentBet']=newBet;
+    pending=new Set();
+    roster.forEach(function(p){
+      if(p.uid!==uid && !isFolded(p,upd) && !isAllIn(p,upd)) pending.add(p.seat);
+    });
+  }
+
+  var stillIn=roster.filter(function(p){ return p.uid===uid?type!=='fold':!isFolded(p,upd); });
+  if(stillIn.length<=1){
+    awardUncontested(stillIn[0]||roster[0], roster, upd);
+    return;
+  }
+
+  if(pending.size===0){
+    advanceStreet(roster, upd);
+  } else {
+    var rosterAfter=roster.map(function(p){
+      return Object.assign({},p,{folded:isFolded(p,upd),allIn:isAllIn(p,upd)});
+    });
+    upd['game/turnSeat']=nextSeat(me.seat, rosterAfter);
+    upd['game/pendingSeats']=Array.from(pending);
+    db.ref('tables/'+tableCode).update(upd).catch(function(e){ showError('Action failed: '+e.message); });
+  }
+}
+
+function advanceStreet(roster, upd){
+  var g=tableData.game;
+  roster.forEach(function(p){ upd['players/'+p.uid+'/streetContrib']=0; });
+  var street=(g.street||0)+1;
+  var comm=Array.isArray(g.community)?g.community.slice():[];
+  var deck=upd['game/deck']?upd['game/deck'].slice():g.deck.slice();
+  if(street===1){ comm=comm.concat([deck.shift(),deck.shift(),deck.shift()]); }
+  else if(street===2||street===3){ comm.push(deck.shift()); }
+
+  upd['game/community']=comm;
+  upd['game/deck']=deck;
+  upd['game/street']=street;
+  upd['game/currentBet']=0;
+  upd['game/log']=[].concat((g.log||[]).slice(-12)).concat([streetLabel(street)+' dealt.']);
+
+  var rosterAfter=roster.map(function(p){
+    return Object.assign({},p,{folded:isFolded(p,upd),allIn:isAllIn(p,upd)});
+  });
+  var canAct=rosterAfter.filter(function(p){ return !p.folded&&!p.allIn; });
+
+  if(street>=4||canAct.length<=1){
+    doShowdown(rosterAfter,comm,upd,deck);
+    return;
+  }
+  upd['game/pendingSeats']=canAct.map(function(p){ return p.seat; });
+  upd['game/turnSeat']=nextSeat(g.dealerSeat, canAct);
+  db.ref('tables/'+tableCode).update(upd).catch(function(e){ showError('Street error: '+e.message); });
+}
+
+function doShowdown(roster, comm, upd, deck){
+  while(comm.length<5&&deck.length){ comm.push(deck.shift()); }
+  upd['game/community']=comm;
+  upd['game/deck']=deck;
+  upd['game/street']=4;
+  upd['game/turnSeat']=null;
+  upd['game/pendingSeats']=[];
+
+  var winnings={};
+  var log=[];
+  var contributions=roster.map(function(p){
+    return {uid:p.uid,total:getTotalContrib(p,upd),folded:isFolded(p,upd),cards:p.cards,name:p.name};
+  });
+
+  // side pots
+  var pots=[];
+  var rem=contributions.filter(function(p){ return p.total>0; }).map(function(p){ return Object.assign({},p); });
+  while(rem.length){
+    var min=rem.reduce(function(mn,p){ return Math.min(mn,p.total); },Infinity);
+    var size=min*rem.length;
+    var elig=rem.filter(function(p){ return !p.folded; }).map(function(p){ return p.uid; });
+    if(size>0) pots.push({amount:size,eligible:elig});
+    rem=rem.map(function(p){ return Object.assign({},p,{total:p.total-min}); }).filter(function(p){ return p.total>0; });
+  }
+
+  pots.forEach(function(pot){
+    var contenders=pot.eligible.map(function(eu){ return contributions.find(function(p){ return p.uid===eu; }); }).filter(Boolean);
+    var best=null, winners=[];
+    contenders.forEach(function(p){
+      var h=bestHand(p.cards||[],comm);
+      if(!best||h.r>best.r||(h.r===best.r&&h.tie>best.tie)){ best=h; winners=[p]; }
+      else if(h.r===best.r&&h.tie===best.tie){ winners.push(p); }
+    });
+    var share=Math.floor(pot.amount/winners.length);
+    var extra=pot.amount-share*winners.length;
+    winners.forEach(function(w,i){ winnings[w.uid]=(winnings[w.uid]||0)+share+(i<extra?1:0); });
+    log.push(winners.map(function(w){ return w.name; }).join(' & ')+' win '+peso(pot.amount)+(best?' — '+best.name:''));
+  });
+
+  roster.forEach(function(p){
+    upd['players/'+p.uid+'/chips']=getChipVal(p,upd)+(winnings[p.uid]||0);
+    upd['players/'+p.uid+'/totalContrib']=0;
+  });
+  upd['game/log']=[].concat((tableData.game.log||[]).slice(-8)).concat(log);
+  db.ref('tables/'+tableCode).update(upd).catch(function(e){ showError('Showdown error: '+e.message); });
+}
+
+function awardUncontested(winner, roster, upd){
+  var total=roster.reduce(function(s,p){ return s+getTotalContrib(p,upd); },0);
+  upd['players/'+winner.uid+'/chips']=getChipVal(winner,upd)+total;
+  roster.forEach(function(p){ upd['players/'+p.uid+'/totalContrib']=0; });
+  upd['game/log']=[].concat((tableData.game.log||[]).slice(-15)).concat([winner.name+' wins '+peso(total)+' (others folded)']);
+  upd['game/turnSeat']=null;
+  upd['game/pendingSeats']=[];
+  db.ref('tables/'+tableCode).update(upd).catch(function(e){ showError('Award error: '+e.message); });
+}
+
+/* ========== GCASH LEDGER ========== */
+function requestCashIn(amount, ref){
+  if(amount<100){ showError('Minimum cash-in is ₱100'); return; }
+  db.ref('tables/'+tableCode+'/requests').push({
+    uid:uid, name:myName, type:'cashin', amount:amount, ref:ref||'', status:'pending',
+    ts:firebase.database.ServerValue.TIMESTAMP
+  });
+}
+function requestCashOut(amount){
+  var me=tableData.players[uid];
+  if(!me){ return; }
+  if(amount<100){ showError('Minimum ₱100'); return; }
+  if(amount>me.chips){ showError('You only have '+peso(me.chips)+' in chips.'); return; }
+  if(!me.gcash){ showError('No GCash number on file. Leave and rejoin with your GCash number.'); return; }
+  db.ref('tables/'+tableCode+'/requests').push({
+    uid:uid, name:myName, type:'cashout', amount:amount, gcash:me.gcash, status:'pending',
+    ts:firebase.database.ServerValue.TIMESTAMP
+  });
+}
+function approveReq(reqId){
+  var req=tableData.requests[reqId], p=tableData.players[req.uid]; if(!p) return;
+  var upd={};
+  if(req.type==='cashin') upd['players/'+req.uid+'/chips']=(p.chips||0)+req.amount;
+  else upd['players/'+req.uid+'/chips']=Math.max(0,(p.chips||0)-req.amount);
+  upd['requests/'+reqId+'/status']='approved';
+  db.ref('tables/'+tableCode).update(upd);
+}
+function denyReq(reqId){ db.ref('tables/'+tableCode+'/requests/'+reqId+'/status').set('denied'); }
+function adjustChips(puid,delta){
+  var p=tableData.players[puid]; if(!p) return;
+  db.ref('tables/'+tableCode+'/players/'+puid+'/chips').set(Math.max(0,(p.chips||0)+delta));
+}
+
+/* ========== CARD HTML ========== */
+function cardHtml(c, sm){
+  var sz=sm?'width:32px;height:46px':'';
+  if(!c) return '<div class="card empty" style="'+sz+'"></div>';
+  return '<div class="card '+(isRedCard(c)?'red':'')+'" style="'+sz+'"><span class="cv">'+c.v+'</span><span class="cs">'+c.s+'</span></div>';
+}
+function backHtml(sm){
+  var sz=sm?'width:32px;height:46px':'';
+  return '<div class="card back" style="'+sz+'"><div class="card-back-inner"></div></div>';
+}
+
+/* ========== MAIN TABLE RENDER ========== */
+function render(){
+  if(!tableData){ renderLogin(); return; }
+  var g=tableData.game||{};
+  var roster=activeRoster();
+  var me=tableData.players[uid]||{};
+  var pot=roster.reduce(function(s,p){ return s+(p.totalContrib||0); },0);
+  var myTurn=g.turnSeat!=null&&g.turnSeat===me.seat;
+  var handOver=!g.turnSeat&&g.street!==undefined;
+  var community=g.community||[];
+  var pendingReqs=Object.entries(tableData.requests||{}).filter(function(e){ return e[1].status==='pending'; });
+
+  var seatsHtml=roster.map(function(p){
+    var isMe=p.uid===uid;
+    var isTurn=g.turnSeat===p.seat;
+    var cls='seat'+(isMe?' me':'')+(isTurn?' turn':'')+(p.folded?' folded':'');
+    var cardsHtml='';
+    if(p.cards){
+      if(isMe||g.street===4) cardsHtml='<div class="scards">'+cardHtml(p.cards[0],true)+cardHtml(p.cards[1],true)+'</div>';
+      else cardsHtml='<div class="scards">'+backHtml(true)+backHtml(true)+'</div>';
+    }
+    return '<div class="'+cls+'">' +
+      '<div class="sname"><span>'+p.name+(g.dealerSeat===p.seat?'<span class="dbadge">D</span>':'')+'</span><span>'+(isTurn?'&#9203;':'')+'</span></div>' +
+      '<div class="schips">'+peso(p.chips)+'</div>' +
+      (p.streetContrib?'<div class="sbet">bet '+peso(p.streetContrib)+'</div>':'') +
+      (p.allIn?'<div class="tag">All-In</div>':'') +
+      (p.folded?'<div class="tag">Folded</div>':'') +
+      cardsHtml + '</div>';
+  }).join('');
+
+  var callAmt=Math.min((g.currentBet||0)-(me.streetContrib||0), me.chips||0);
+  var canCheck=myTurn&&(me.streetContrib||0)>=(g.currentBet||0);
+  var canCall=myTurn&&(me.streetContrib||0)<(g.currentBet||0);
+
+  root().innerHTML =
+    '<div class="topbar">' +
+      '<div>Table <span class="codepill">'+tableCode+'</span>'+(isHost?' &middot; <span style="color:var(--gold)">Host</span>':'')+'</div>' +
+      '<div class="topbtns">' +
+        (isHost?'<button class="btn grey sm" onclick="openAdmin()">Admin ('+pendingReqs.length+')</button>':'')+
+        '<button class="btn blue sm" onclick="openCashIn()">&#8595; Cash In</button>' +
+        '<button class="btn green sm" onclick="openCashOut()">&#8593; Cash Out</button>' +
+        '<button class="btn grey sm" onclick="leaveTable()">Leave</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="felt">' +
+      '<div class="potrow"><span class="potlbl">POT</span><span class="potval">'+peso(pot)+'</span></div>' +
+      '<div class="comm">'+[0,1,2,3,4].map(function(i){ return cardHtml(community[i]); }).join('')+'</div>' +
+      '<div class="seats">'+seatsHtml+'</div>' +
+    '</div>' +
+    '<div class="msgbar">'+(g.log&&g.log.length?g.log[g.log.length-1]:'Waiting for players...')+'</div>' +
+    '<div class="actions">' +
+      ((!g.turnSeat&&(handOver||g.street===undefined)) ?
+        (isHost ?
+          '<button class="btn gold" onclick="startHand()">&#127921; '+(g.street!==undefined?'Next Hand':'Start Hand')+'</button>' :
+          '<span style="color:var(--mu);font-size:.85rem">Waiting for host to deal...</span>') : '') +
+      (myTurn ?
+        '<button class="btn red2" onclick="playerAction(\'fold\')">Fold</button>' +
+        (canCheck?'<button class="btn green" onclick="playerAction(\'check\')">Check</button>':'')+
+        (canCall?'<button class="btn blue" onclick="playerAction(\'call\')">Call '+peso(callAmt)+'</button>':'')+
+        '<input class="ri" type="number" id="raiseInput" value="'+raiseAmt+'" min="'+BB+'" step="50" oninput="raiseAmt=Math.max('+BB+',+this.value||'+BB+')">'+
+        '<button class="btn gold" onclick="playerAction(\'raise\',raiseAmt)">Raise +'+peso(raiseAmt)+'</button>'
+        : '') +
+    '</div>' +
+    '<div class="note" style="text-align:center">You: '+peso(me.chips||0)+' chips'+(me.gcash?' &middot; '+me.gcash:'')+'</div>';
+}
+
+/* ========== MODALS ========== */
+function closeModal(){ var m=document.getElementById('mroot'); if(m) m.remove(); }
+function openModal(html){
+  closeModal();
+  var d=document.createElement('div');
+  d.id='mroot'; d.className='overlay';
+  d.onclick=function(e){ if(e.target===d) closeModal(); };
+  d.innerHTML='<div class="mbox">'+html+'</div>';
+  document.body.appendChild(d);
+}
+
+function openCashIn(){
+  var hostNum=tableData.hostGcash||'(host has not set a GCash number yet)';
+  openModal(
+    '<div class="mtitle">&#8595; Request Cash In</div>' +
+    '<div class="warn">1. Send GCash to the host number below<br>2. Fill in the form and submit — host will approve</div>' +
+    '<div class="reqrow"><div style="font-size:.75rem;color:var(--mu)">Send GCash to host:</div><div class="gcnum" style="font-size:1.1rem">'+hostNum+'</div></div>' +
+    '<div class="field"><label>Amount you sent</label><input id="ciAmt" type="number" placeholder="e.g. 1000"></div>' +
+    '<div class="field"><label>GCash Reference No. (optional)</label><input id="ciRef" placeholder="e.g. 1234567890"></div>' +
+    '<button class="btn blue full" onclick="doSubmitCashIn()">Submit Request</button>' +
+    '<button class="btn grey full" onclick="closeModal()">Cancel</button>'
+  );
+}
+function doSubmitCashIn(){
+  var amt=+(document.getElementById('ciAmt').value||0);
+  var ref=(document.getElementById('ciRef').value||'').trim();
+  if(!amt||amt<100){ showError('Enter a valid amount (min ₱100)'); return; }
+  requestCashIn(amt,ref);
+  closeModal();
+  showInfo('Cash-in request sent. Waiting for host to approve.');
+}
+
+function openCashOut(){
+  var me=tableData.players[uid]||{};
+  openModal(
+    '<div class="mtitle">&#8593; Request Cash Out</div>' +
+    '<div class="reqrow"><div style="font-size:.75rem;color:var(--mu)">Host will send to your GCash:</div><div class="gcnum">'+(me.gcash||'No GCash number on file')+'</div></div>' +
+    '<div class="field"><label>Amount (you have '+peso(me.chips||0)+')</label><input id="coAmt" type="number" placeholder="e.g. 500"></div>' +
+    '<button class="btn green full" onclick="doSubmitCashOut()">Submit Request</button>' +
+    '<button class="btn grey full" onclick="closeModal()">Cancel</button>'
+  );
+}
+function doSubmitCashOut(){
+  var amt=+(document.getElementById('coAmt').value||0);
+  if(!amt||amt<100){ showError('Enter a valid amount (min ₱100)'); return; }
+  requestCashOut(amt);
+  closeModal();
+  showInfo('Cash-out request sent. Waiting for host.');
+}
+
+function openAdmin(){
+  var reqs=Object.entries(tableData.requests||{}).sort(function(a,b){ return (b[1].ts||0)-(a[1].ts||0); });
+  var roster=activeRoster();
+  var reqHtml=reqs.map(function(e){
+    var id=e[0], r=e[1];
+    return '<div class="reqrow">' +
+      '<div class="reqtop"><b>'+r.name+'</b><span>'+(r.type==='cashin'?'&#8595; Cash In':'&#8593; Cash Out')+' '+peso(r.amount)+'</span></div>' +
+      '<div class="reqmeta">'+(r.type==='cashin'?(r.ref?'Ref: '+r.ref:'No ref given'):'Send to: '+r.gcash)+'</div>' +
+      '<div class="reqmeta">Status: <b>'+r.status+'</b></div>' +
+      (r.status==='pending'?
+        '<div class="reqbtns"><button class="btn green sm" onclick="approveReq(\''+id+'\');openAdmin()">Approve</button><button class="btn red2 sm" onclick="denyReq(\''+id+'\');openAdmin()">Deny</button></div>' : '') +
+    '</div>';
+  }).join('')||'<div class="note">No requests yet.</div>';
+
+  var adjHtml=roster.map(function(p){
+    return '<div class="adjrow"><span style="flex:1">'+p.name+'</span><span>'+peso(p.chips)+'</span>' +
+      '<input type="number" id="adj_'+p.uid+'" placeholder="+/-">' +
+      '<button class="sbtn" onclick="adjustChips(\''+p.uid+'\',+(document.getElementById(\'adj_'+p.uid+'\').value||0));openAdmin()">Apply</button>' +
+    '</div>';
+  }).join('');
+
+  openModal(
+    '<div class="mtitle">&#9881; Host Admin</div>' +
+    '<div class="field"><label>Your GCash number (shown to players)</label>' +
+      '<input id="hgcash" value="'+(tableData.hostGcash||'')+'" placeholder="09XXXXXXXXX">' +
+    '</div>' +
+    '<button class="btn grey full sm" onclick="db.ref(\'tables/\'+tableCode+\'/hostGcash\').set(document.getElementById(\'hgcash\').value.trim());showInfo(\'Saved!\')">Save GCash Number</button>' +
+    '<hr>' +
+    '<div class="mtitle" style="font-size:.95rem">Requests</div>' +
+    reqHtml +
+    '<hr>' +
+    '<div class="mtitle" style="font-size:.95rem">Manual Chip Adjustment</div>' +
+    adjHtml +
+    '<button class="btn grey full" style="margin-top:12px" onclick="closeModal()">Close</button>'
+  );
+}
+
+function showInfo(msg){
+  var d=document.createElement('div');
+  d.style.cssText='position:fixed;top:14px;left:50%;transform:translateX(-50%);background:#1a5c2a;color:#e8dcc4;padding:10px 16px;border-radius:8px;z-index:999;font-size:.85rem;max-width:90vw;border:1px solid var(--gold)';
+  d.textContent=msg;
+  document.body.appendChild(d);
+  setTimeout(function(){ d.remove(); },3500);
+}
+
+/* ========== BOOT ========== */
+window.onload=function(){
+  document.getElementById('root').innerHTML=
+    '<div class="loading"><div class="spin">&#9824;</div><p style="margin-top:12px">Connecting to Firebase...</p></div>';
+  var cfg={
+    apiKey:"AIzaSyD_j2Zi5oP8R6JocrXFWllRap-HBSy-2Gk",
+    authDomain:"iloilo-poker-club-d1db5.firebaseapp.com",
+    databaseURL:"https://iloilo-poker-club-d1db5-default-rtdb.firebaseio.com",
+    projectId:"iloilo-poker-club-d1db5",
+    storageBucket:"iloilo-poker-club-d1db5.firebasestorage.app",
+    messagingSenderId:"12174055437",
+    appId:"1:12174055437:web:f1cde9ce77d3fe5f441d44"
+  };
+  tryInit(cfg);
+};
+</script>
+</body>
+</html>
